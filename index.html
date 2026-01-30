@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación SPD - Hotel Londres</title>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            background-color: #f1f5f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Icons
+        const ShieldIcon = ({ size }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+        );
+
+        const ActivityIcon = ({ size }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+        );
+
+        const ServerIcon = ({ size }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                <line x1="6" y1="18" x2="6.01" y2="18"></line>
+            </svg>
+        );
+
+        const ArrowRightIcon = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+        );
+
+        // Waveform Chart
+        const WaveformChart = () => {
+            const width = 600;
+            const height = 150;
+            const padding = 20;
+            const points = [];
+            for (let t = 0; t <= 100; t += 1) {
+                let val = 0;
+                if (t < 10) val = t * 10;
+                else val = 100 * Math.exp(-(t - 10) / 20);
+                const y = height - padding - (val * (height - 2 * padding) / 100);
+                const x = padding + (t * (width - 2 * padding) / 100);
+                points.push(`${x},${y}`);
+            }
+
+            return (
+                <div className="mb-6">
+                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Forma de Onda Típica (8/20µs) - Transitorio</h4>
+                    <svg viewBox={`0 0 ${width} ${height}`} className="w-full bg-slate-50 border border-slate-200 rounded">
+                        <polyline fill="none" stroke="#ef4444" strokeWidth="2" points={points.join(' ')} />
+                        <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="#cbd5e1" />
+                        <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#cbd5e1" />
+                        <text x={width / 2} y={height - 5} fontSize="10" textAnchor="middle" fill="#64748b">Tiempo (µs)</text>
+                        <text x={10} y={height / 2} fontSize="10" textAnchor="middle" fill="#64748b" transform={`rotate(-90, 10, ${height / 2})`}>Amplitud (V/I)</text>
+                        {/* Peak Label */}
+                        <text x={padding + (10 * (width - 2 * padding) / 100) + 10} y={padding + 10} fontSize="12" fontWeight="bold" fill="#ef4444">6 kV (Pico - Lado Baja Tensión)</text>
+                    </svg>
+                </div>
+            );
+        };
+
+        // Attenuation Chart
+        const AttenuationChart = ({ data, voltageSystem }) => {
+            const width = 600;
+            const height = 200;
+            const padding = 40;
+
+            const maxVal = 6500;
+            const getX = (index) => padding + (index * (width - 2 * padding) / (data.length - 1));
+            const getY = (val) => height - padding - (val * (height - 2 * padding) / maxVal);
+
+            const points = data.map((d, i) => `${getX(i)},${getY(d.voltage)}`).join(' ');
+
+            return (
+                <div>
+                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Curva de Atenuación ({voltageSystem})</h4>
+                    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible bg-white border border-slate-200 rounded">
+                        <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="#e2e8f0" />
+                        <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#e2e8f0" />
+
+                        <text x={padding - 5} y={getY(0)} fontSize="10" textAnchor="end" fill="#64748b">0V</text>
+                        <text x={padding - 5} y={getY(3000)} fontSize="10" textAnchor="end" fill="#64748b">3000V</text>
+                        <text x={padding - 5} y={getY(6000)} fontSize="10" textAnchor="end" fill="#64748b">6000V</text>
+
+                        {data.map((d, i) => (
+                            <text key={i} x={getX(i)} y={height - 25} fontSize="10" textAnchor="middle" fill="#64748b">{d.label.split(' ')[0]}</text>
+                        ))}
+
+                        <polyline fill="none" stroke="#2563eb" strokeWidth="3" points={points} />
+
+                        {data.map((d, i) => (
+                            <circle key={i} cx={getX(i)} cy={getY(d.voltage)} r="4" fill="#2563eb" />
+                        ))}
+
+                        {data.map((d, i) => (
+                            <text key={i} x={getX(i)} y={getY(d.voltage) - 10} fontSize="12" fill="#1e293b" textAnchor="middle" fontWeight="bold">
+                                {d.voltage}V
+                            </text>
+                        ))}
+                    </svg>
+                </div>
+            );
+        };
+
+        const SurgeCascadeDemo = () => {
+            const [isSimulating, setIsSimulating] = useState(false);
+            const [stage, setStage] = useState(0);
+            const [voltage, setVoltage] = useState(0);
+            const [systemType, setSystemType] = useState('120/208V'); // '120/208V' or '277/480V'
+
+            const getData = () => {
+                if (systemType === '120/208V') {
+                    return [
+                        { label: 'Normal', voltage: 0 },
+                        { label: 'Red CORPOELEC', voltage: 6000 },
+                        { label: 'Etapa 1 (200kA)', voltage: 1200 },
+                        { label: 'Etapa 2 (100kA)', voltage: 800 },
+                        { label: 'Carga (<330V)', voltage: 330 },
+                    ];
+                } else {
+                    return [
+                        { label: 'Normal', voltage: 0 },
+                        { label: 'Red CORPOELEC', voltage: 6000 },
+                        { label: 'Etapa 1 (200kA)', voltage: 2000 }, // Higher let-through for 480V units
+                        { label: 'Etapa 2 (100kA)', voltage: 1500 },
+                        { label: 'Carga (<1200V)', voltage: 1200 }, // Safe for 480V motors/VFDs
+                    ];
+                }
+            };
+
+            const data = getData();
+
+            const handleSimulate = () => {
+                if (isSimulating) return;
+                setIsSimulating(true);
+                setStage(1);
+                setVoltage(data[1].voltage);
+
+                setTimeout(() => { setStage(2); setVoltage(data[2].voltage); }, 1500);
+                setTimeout(() => { setStage(3); setVoltage(data[3].voltage); }, 3000);
+                setTimeout(() => { setStage(4); setVoltage(data[4].voltage); }, 4500);
+                setTimeout(() => { setIsSimulating(false); setStage(0); setVoltage(0); }, 6000);
+            };
+
+            return (
+                <div className="p-6 max-w-4xl mx-auto bg-slate-50 rounded-xl shadow-lg mt-10">
+                    <div className="mb-8 text-center">
+                        <h2 className="text-2xl font-bold text-slate-800">Simulación de Protección en Cascada (SPD)</h2>
+                        <p className="text-slate-600">Hotel Londres - Sistema Alltec (200kA / 100kA / 50kA)</p>
+                    </div>
+
+                    {/* Voltage System Selector */}
+                    <div className="flex justify-center mb-6">
+                        <div className="bg-white p-1 rounded-lg border border-slate-300 flex">
+                            <button
+                                onClick={() => setSystemType('120/208V')}
+                                className={`px-4 py-2 rounded-md font-medium text-sm transition-colors ${systemType === '120/208V' ? 'bg-blue-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}`}
+                            >
+                                Sistema 120/208V
+                            </button>
+                            <button
+                                onClick={() => setSystemType('277/480V')}
+                                className={`px-4 py-2 rounded-md font-medium text-sm transition-colors ${systemType === '277/480V' ? 'bg-blue-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}`}
+                            >
+                                Sistema 277/480V
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col md:flex-row justify-between items-center bg-white p-8 rounded-lg shadow-inner mb-8 relative">
+                        <div className="absolute top-1/2 left-0 w-full h-1 bg-gray-200 -z-0 hidden md:block transform -translate-y-1/2"></div>
+
+                        {/* Stage 1 */}
+                        <div className={`relative z-10 transition-all duration-500 flex flex-col items-center p-4 border-2 rounded-lg bg-white w-full md:w-auto mb-4 md:mb-0 ${stage >= 1 ? 'border-red-500 shadow-md' : 'border-slate-300'}`}>
+                            <div className="bg-blue-600 p-3 rounded-full text-white mb-2"><ShieldIcon size={32} /></div>
+                            <h3 className="font-bold text-sm text-slate-700">Acometida</h3>
+                            <p className="text-xs text-slate-500">200kA</p>
+                            <div className={`mt-2 font-mono font-bold ${stage >= 1 ? 'text-red-600' : 'text-slate-400'}`}>
+                                {stage === 1 ? '6000V (CORPOELEC)' : stage > 1 ? `${data[2].voltage}V (Salida)` : '---'}
+                            </div>
+                        </div>
+
+                        <div className="hidden md:block z-10 bg-white p-1 rounded-full"><ArrowRightIcon /></div>
+
+                        {/* Stage 2 */}
+                        <div className={`relative z-10 transition-all duration-500 flex flex-col items-center p-4 border-2 rounded-lg bg-white w-full md:w-auto mb-4 md:mb-0 ${stage >= 2 ? 'border-amber-500 shadow-md' : 'border-slate-300'}`}>
+                            <div className="bg-blue-500 p-3 rounded-full text-white mb-2"><ActivityIcon size={32} /></div>
+                            <h3 className="font-bold text-sm text-slate-700">Distribución</h3>
+                            <p className="text-xs text-slate-500">100kA</p>
+                            <div className={`mt-2 font-mono font-bold ${stage >= 2 ? 'text-amber-600' : 'text-slate-400'}`}>
+                                {stage === 2 ? `${data[2].voltage}V (Entrada)` : stage > 2 ? `${data[3].voltage}V (Salida)` : '---'}
+                            </div>
+                        </div>
+
+                        <div className="hidden md:block z-10 bg-white p-1 rounded-full"><ArrowRightIcon /></div>
+
+                        {/* Stage 3 */}
+                        <div className={`relative z-10 transition-all duration-500 flex flex-col items-center p-4 border-2 rounded-lg bg-white w-full md:w-auto ${stage >= 3 ? 'border-green-500 shadow-md' : 'border-slate-300'}`}>
+                            <div className="bg-blue-400 p-3 rounded-full text-white mb-2"><ServerIcon size={32} /></div>
+                            <h3 className="font-bold text-sm text-slate-700">Carga Crítica</h3>
+                            <p className="text-xs text-slate-500">50kA</p>
+                            <div className={`mt-2 font-mono font-bold ${stage >= 3 ? 'text-green-600' : 'text-slate-400'}`}>
+                                {stage >= 3 ? `< ${data[4].voltage}V (Seguro)` : '---'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-center mb-8">
+                        <button
+                            onClick={handleSimulate}
+                            disabled={isSimulating}
+                            className={`px-8 py-3 rounded-full font-bold text-white shadow-lg transition-transform transform hover:scale-105 ${isSimulating ? 'bg-slate-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'}`}
+                        >
+                            {isSimulating ? 'Simulando Protección...' : 'SIMULAR SOBRETENSIÓN (CORPOELEC)'}
+                        </button>
+                    </div>
+
+                    <div className="bg-white p-6 rounded-lg shadow border border-slate-200">
+                        <h3 className="text-lg font-bold text-slate-700 mb-4">Análisis de Evento Transitorio</h3>
+                        <WaveformChart />
+                        <AttenuationChart data={data} voltageSystem={systemType} />
+                        <p className="text-sm text-slate-500 mt-4 text-center">
+                            *Nota: El Gráfico inferior se ajusta según el sistema de voltaje seleccionado ({systemType}).
+                        </p>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SurgeCascadeDemo />);
+    </script>
+</body>
+
+</html>
